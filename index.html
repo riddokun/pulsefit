@@ -1,34 +1,955 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PulseFit</title>
-  <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#266489">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 24px;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseFit - PT Gym Schedule & Exercise Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.6);
+        }
+    </style>
 </head>
-<body>
-  <main id="app">
-    <h1>PulseFit</h1>
-    <p>Gym tracker shell live — paste your workout UI, localStorage state, and JSON export here.</p>
-  </main>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-200">
+    <div id="app" class="flex flex-col min-h-screen">
+        
+        <!-- Top Header Navigation -->
+        <header class="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 py-3">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <!-- Logo & Title -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-dumbbell text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-500 to-cyan-500 bg-clip-text text-transparent">
+                            PULSE<span class="text-slate-700 dark:text-slate-200">FIT</span> <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">PT Gym Plan</span>
+                        </h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Gym PT Routine (Mon–Fri + Weekend Catch-Up)</p>
+                    </div>
+                </div>
 
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  </script>
+                <!-- Desktop Navigation Tabs -->
+                <nav class="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-800/60 p-1.5 rounded-2xl border border-slate-200/60 dark:border-slate-700/50">
+                    <button v-for="tab in tabs" :key="tab.id" @click="activeTab = tab.id"
+                        :class="['px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all duration-200',
+                        activeTab === tab.id 
+                            ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' 
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white']">
+                        <i :class="tab.icon"></i>
+                        <span>{{ tab.name }}</span>
+                    </button>
+                </nav>
+
+                <!-- Actions & Theme Toggle -->
+                <div class="flex items-center space-x-2">
+                    <button @click="toggleTheme" 
+                        class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                        title="Toggle Dark/Light Mode">
+                        <i :class="isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500'"></i>
+                    </button>
+                    <button @click="openQuickLog()" 
+                        class="hidden sm:flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Log Gym Session</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
+            
+            <!-- Toast Notification -->
+            <transition enter-active-class="transform ease-out duration-300 transition"
+                        enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
+                        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
+                        leave-active-class="transition ease-in duration-100"
+                        leave-from-class="opacity-100"
+                        leave-to-class="opacity-0">
+                <div v-if="toast.show" 
+                    :class="['fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 border text-sm font-medium',
+                    toast.type === 'success' ? 'bg-emerald-950 text-emerald-200 border-emerald-700/50' : 'bg-slate-900 text-white border-slate-700']">
+                    <i :class="toast.type === 'success' ? 'fa-solid fa-circle-check text-emerald-400' : 'fa-solid fa-circle-info text-cyan-400'"></i>
+                    <span>{{ toast.message }}</span>
+                </div>
+            </transition>
+
+            <!-- TAB 1: WORKOUT SCHEDULE & EXERCISES -->
+            <div v-if="activeTab === 'schedule'" class="space-y-6">
+                <!-- Banner Header -->
+                <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-slate-800">
+                    <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="relative z-10 flex flex-col md:flex-row justify-between md:items-center gap-6">
+                        <div>
+                            <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-3">
+                                <i class="fa-solid fa-calendar-days text-emerald-400"></i>
+                                <span>PT Gym Plan • 5-Day Split + Weekend Catch-Up</span>
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Gym Workout Plan</h2>
+                            <p class="text-slate-400 text-sm mt-1 max-w-2xl">
+                                Day 1 (Mon) through Day 5 (Fri). Anything missed during the week is carried over for weekend catch-up sessions!
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button @click="openQuickLog()" class="px-5 py-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-2xl shadow-lg shadow-emerald-500/25 transition active:scale-95 flex items-center space-x-2 text-sm">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>Log Today's Session</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Day Filter Nav Bar -->
+                <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <button v-for="dayFilter in dayFilterOptions" :key="dayFilter.id"
+                        @click="selectedDayFilter = dayFilter.id"
+                        :class="['px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center space-x-2 transition',
+                        selectedDayFilter === dayFilter.id 
+                            ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' 
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white']">
+                        <i :class="dayFilter.icon"></i>
+                        <span>{{ dayFilter.label }}</span>
+                        <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-950/10 dark:bg-slate-100/10 font-mono">
+                            {{ getCountForDay(dayFilter.id) }}
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Exercises Grid for Selected Day -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <div v-for="ex in exercisesForSelectedDay" :key="ex.id" 
+                        class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
+                        
+                        <div>
+                            <!-- Header Info -->
+                            <div class="flex items-start justify-between mb-3">
+                                <div class="flex items-center space-x-2">
+                                    <span class="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-500 text-xs font-black uppercase">
+                                        Day {{ ex.day }} ({{ getDayName(ex.day) }})
+                                    </span>
+                                    <span v-if="ex.flag" class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[11px] font-bold" title="Flagged from spreadsheet">
+                                        Flag: {{ ex.flag }}
+                                    </span>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold">
+                                    {{ ex.muscleGroup }}
+                                </span>
+                            </div>
+
+                            <!-- Title -->
+                            <h3 class="font-extrabold text-base mb-2 group-hover:text-emerald-500 transition">{{ ex.name }}</h3>
+
+                            <!-- Targets & Parameters -->
+                            <div class="space-y-1.5 mb-4 text-xs">
+                                <div class="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                                    <span class="text-slate-400 font-medium"><i class="fa-solid fa-crosshair text-emerald-500 mr-1.5"></i>Target Goal:</span>
+                                    <span class="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 px-2 py-0.5 rounded-md border border-emerald-500/10">{{ ex.targetArea }}</span>
+                                </div>
+                                <div class="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                                    <span class="text-slate-400 font-medium"><i class="fa-solid fa-repeat text-cyan-500 mr-1.5"></i>Sets × Reps:</span>
+                                    <span class="font-black text-slate-800 dark:text-slate-200">
+                                        <span v-if="ex.sets">{{ ex.sets }} sets × </span>
+                                        <span>{{ ex.reps }}</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Video & Reference Links -->
+                            <div v-if="ex.videoLink || ex.extraLink" class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                                <div v-if="ex.videoLink" class="flex items-center text-xs">
+                                    <i class="fa-brands fa-youtube text-red-500 mr-1.5"></i>
+                                    <a :href="getFormattedLink(ex.videoLink)" target="_blank" rel="noopener" class="text-cyan-500 hover:underline truncate font-semibold">
+                                        {{ getLinkDisplayTitle(ex.videoLink) }}
+                                    </a>
+                                </div>
+                                <div v-if="ex.extraLink" class="flex items-center text-xs">
+                                    <i class="fa-solid fa-link text-indigo-400 mr-1.5"></i>
+                                    <a :href="getFormattedLink(ex.extraLink)" target="_blank" rel="noopener" class="text-indigo-400 hover:underline truncate font-semibold">
+                                        Extra Reference Link
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Action -->
+                        <div class="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <span class="text-[11px] font-medium text-slate-400">
+                                <i class="fa-solid fa-clock-rotate-left mr-1"></i>
+                                Last: {{ getLastLoggedDate(ex.id) }}
+                            </span>
+                            <button @click="startLoggingExercise(ex)" 
+                                class="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold rounded-xl text-xs shadow-sm transition flex items-center space-x-1">
+                                <span>Log Set</span>
+                                <i class="fa-solid fa-plus text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: WORKOUT LOGGER -->
+            <div v-if="activeTab === 'logger'" class="max-w-3xl mx-auto space-y-6">
+                <!-- Logger Header -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-extrabold">Log Gym Exercise</h2>
+                        <span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold">Gym PT Tracker</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Select Exercise -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Select Gym Exercise</label>
+                            <select v-model="activeLogForm.exerciseId" @change="onExerciseSelect" 
+                                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="" disabled>-- Select Exercise --</option>
+                                <optgroup v-for="d in [1,2,3,4,5]" :key="d" :label="'Day ' + d + ' (' + getDayName(d) + ')'">
+                                    <option v-for="ex in exercises.filter(e => e.day === d)" :key="ex.id" :value="ex.id">
+                                        {{ ex.name }} — Goal: {{ ex.targetArea }}
+                                    </option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        
+                        <!-- Date Picker -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Session Date</label>
+                            <input type="date" v-model="activeLogForm.date" 
+                                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sets Logging Area -->
+                <div v-if="selectedExerciseObj" class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <h3 class="font-extrabold text-lg text-emerald-500">{{ selectedExerciseObj.name }}</h3>
+                                <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold rounded">Day {{ selectedExerciseObj.day }}</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                <strong class="text-emerald-400">Target Goal:</strong> {{ selectedExerciseObj.targetArea }} • 
+                                <span>Planned: {{ selectedExerciseObj.sets || 1 }} sets × {{ selectedExerciseObj.reps }}</span>
+                            </p>
+                        </div>
+                        
+                        <!-- Interactive Rest Timer Widget -->
+                        <div class="flex items-center space-x-2 bg-slate-100 dark:bg-slate-800 p-2 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <i class="fa-solid fa-stopwatch text-amber-500 text-lg"></i>
+                            <span class="font-mono text-sm font-bold w-12 text-center">{{ formattedTimer }}</span>
+                            <button @click="toggleTimer" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold hover:bg-amber-400 transition">
+                                {{ timerRunning ? 'Pause' : 'Start' }}
+                            </button>
+                            <button @click="resetTimer(60)" class="px-2 py-1 text-xs text-slate-400 hover:text-white" title="Reset 60s">60s</button>
+                            <button @click="resetTimer(90)" class="px-2 py-1 text-xs text-slate-400 hover:text-white" title="Reset 90s">90s</button>
+                        </div>
+                    </div>
+
+                    <!-- Sets Table -->
+                    <div class="space-y-3 pt-2">
+                        <div class="grid grid-cols-12 text-xs font-bold text-slate-400 px-2 uppercase tracking-wider">
+                            <div class="col-span-2">Set</div>
+                            <div class="col-span-4">Weight / Value</div>
+                            <div class="col-span-4">Reps / Time</div>
+                            <div class="col-span-2 text-center">Action</div>
+                        </div>
+
+                        <div v-for="(set, idx) in activeLogForm.sets" :key="idx" 
+                            class="grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
+                            <div class="col-span-2 font-black text-slate-400 text-sm pl-2">
+                                #{{ idx + 1 }}
+                            </div>
+                            <div class="col-span-4">
+                                <input type="text" v-model="set.weight" placeholder="e.g. 200 or BW"
+                                    class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm font-semibold text-center focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div class="col-span-4">
+                                <input type="text" v-model="set.reps" placeholder="e.g. 8 or 15 mins"
+                                    class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm font-semibold text-center focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div class="col-span-2 flex justify-center">
+                                <button @click="removeSet(idx)" class="text-slate-400 hover:text-rose-500 p-2 transition" :disabled="activeLogForm.sets.length <= 1">
+                                    <i class="fa-solid fa-trash-can text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <button @click="addSet" class="px-4 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition flex items-center space-x-2">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Add Set</span>
+                        </button>
+                        <button @click="saveWorkoutLog" class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold rounded-xl text-sm shadow-md shadow-emerald-500/20 transition active:scale-95 flex items-center space-x-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Save Session</span>
+                        </button>
+                    </div>
+
+                    <!-- Notes Input -->
+                    <div class="pt-2">
+                        <input type="text" v-model="activeLogForm.notes" placeholder="Notes (e.g. hit 200 lbs target, felt solid)..."
+                            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: PROGRESS & ANALYTICS -->
+            <div v-if="activeTab === 'analytics'" class="space-y-6">
+                <!-- Analytics Header -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-extrabold">Gym Performance Analytics</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Track logged weight progression against target goals and session volume.</p>
+                    </div>
+
+                    <div class="w-full md:w-72">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Select Exercise Chart</label>
+                        <select v-model="analyticsExerciseId" @change="renderAnalyticsCharts"
+                            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-bold focus:outline-none">
+                            <option v-for="ex in exercises" :key="ex.id" :value="ex.id">Day {{ ex.day }}: {{ ex.name }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Weight Chart -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-base flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-line text-emerald-500"></i>
+                            <span>Weight Progression ({{ getExerciseById(analyticsExerciseId)?.name }})</span>
+                        </h3>
+                        <span class="text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-lg">
+                            Target Goal: {{ getExerciseById(analyticsExerciseId)?.targetArea }}
+                        </span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="weightProgressionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Session Volume Chart -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-base flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-column text-cyan-500"></i>
+                            <span>Session Volume Overview</span>
+                        </h3>
+                        <span class="text-xs text-slate-400 font-mono">Logged workouts per day</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="volumeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: HISTORY LOG -->
+            <div v-if="activeTab === 'history'" class="space-y-6">
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h2 class="text-xl font-extrabold">Gym Log History</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Complete historical logs of completed PT Gym sessions.</p>
+                    </div>
+                    <div class="flex items-center space-x-3 w-full md:w-auto">
+                        <button @click="exportData" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Export Data</span>
+                        </button>
+                        <button @click="resetToDefaults" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Reset Gym Data</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="workoutLogs.length === 0" class="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+                    <i class="fa-solid fa-clipboard-list text-5xl text-slate-400 mb-3 opacity-50"></i>
+                    <p class="text-slate-500 text-sm">No workout history logged yet.</p>
+                </div>
+                
+                <div v-else class="space-y-4">
+                    <div v-for="log in sortedLogs" :key="log.id"
+                        class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition">
+                        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-sm">
+                                    D{{ getExerciseById(log.exerciseId)?.day || 1 }}
+                                </div>
+                                <div>
+                                    <h3 class="font-extrabold text-base">{{ getExerciseById(log.exerciseId)?.name || 'Gym Exercise' }}</h3>
+                                    <span class="text-xs text-emerald-500 font-semibold">Target: {{ getExerciseById(log.exerciseId)?.targetArea }}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between sm:justify-end space-x-4">
+                                <span class="text-xs font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg">
+                                    <i class="fa-regular fa-calendar-check mr-1"></i> {{ formatDate(log.date) }}
+                                </span>
+                                <button @click="deleteLog(log.id)" class="text-slate-400 hover:text-rose-500 transition text-sm">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Sets Chips -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 my-2">
+                            <div v-for="(set, i) in log.sets" :key="i" class="bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl text-center border border-slate-100 dark:border-slate-800/80">
+                                <div class="text-[10px] text-slate-400 uppercase font-bold">Set {{ i + 1 }}</div>
+                                <div class="text-xs font-black text-slate-700 dark:text-slate-200">{{ set.weight }} × {{ set.reps }}</div>
+                            </div>
+                        </div>
+
+                        <p v-if="log.notes" class="text-xs text-slate-500 italic mt-2">"{{ log.notes }}"</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Navigation Bar for Mobile -->
+        <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-3 z-40">
+            <div class="grid grid-cols-4 gap-1">
+                <button v-for="tab in tabs" :key="tab.id" @click="activeTab = tab.id"
+                    :class="['flex flex-col items-center justify-center py-1.5 rounded-xl transition',
+                    activeTab === tab.id ? 'text-emerald-500 font-bold' : 'text-slate-400 hover:text-slate-200']">
+                    <i :class="[tab.icon, 'text-base mb-1']"></i>
+                    <span class="text-[10px]">{{ tab.shortName }}</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const isDark = ref(true);
+
+                // Navigation Tabs
+                const activeTab = ref('schedule');
+                const tabs = [
+                    { id: 'schedule', name: 'Gym Plan (Mon-Fri)', shortName: 'Plan', icon: 'fa-solid fa-calendar-days' },
+                    { id: 'logger', name: 'Log Session', shortName: 'Log', icon: 'fa-solid fa-plus-circle' },
+                    { id: 'analytics', name: 'Progress Analytics', shortName: 'Charts', icon: 'fa-solid fa-chart-line' },
+                    { id: 'history', name: 'History Log', shortName: 'History', icon: 'fa-solid fa-clock-rotate-left' },
+                ];
+
+                const toast = ref({ show: false, message: '', type: 'success' });
+                const showToast = (message, type = 'success') => {
+                    toast.value = { show: true, message, type };
+                    setTimeout(() => { toast.value.show = false; }, 3000);
+                };
+
+                // Day Filter Options for Schedule Tab
+                const dayFilterOptions = [
+                    { id: 'all', label: 'All Days (1-5)', icon: 'fa-solid fa-list' },
+                    { id: '1', label: 'Mon (Day 1)', icon: 'fa-solid fa-1' },
+                    { id: '2', label: 'Tue (Day 2)', icon: 'fa-solid fa-2' },
+                    { id: '3', label: 'Wed (Day 3)', icon: 'fa-solid fa-3' },
+                    { id: '4', label: 'Thu (Day 4)', icon: 'fa-solid fa-4' },
+                    { id: '5', label: 'Fri (Day 5)', icon: 'fa-solid fa-5' },
+                    { id: 'weekend', label: 'Weekend Catch-Up', icon: 'fa-solid fa-briefcase-medical' }
+                ];
+                const selectedDayFilter = ref('all');
+
+                // Primary Exercises State (Loaded from Tab 1 "Gym")
+                const exercises = ref([]);
+                const workoutLogs = ref([]);
+
+                // Active Log Form
+                const activeLogForm = ref({
+                    exerciseId: '',
+                    date: new Date().toISOString().substr(0, 10),
+                    sets: [],
+                    notes: ''
+                });
+
+                const analyticsExerciseId = ref('');
+
+                // Rest Timer State
+                const timerSeconds = ref(60);
+                const timerRunning = ref(false);
+                let timerInterval = null;
+
+                const formattedTimer = computed(() => {
+                    const m = Math.floor(timerSeconds.value / 60);
+                    const s = timerSeconds.value % 60;
+                    return `${m}:${s < 10 ? '0' : ''}${s}`;
+                });
+
+                const toggleTimer = () => {
+                    if (timerRunning.value) {
+                        clearInterval(timerInterval);
+                        timerRunning.value = false;
+                    } else {
+                        timerRunning.value = true;
+                        timerInterval = setInterval(() => {
+                            if (timerSeconds.value > 0) {
+                                timerSeconds.value--;
+                            } else {
+                                clearInterval(timerInterval);
+                                timerRunning.value = false;
+                                showToast('Rest time completed!', 'info');
+                            }
+                        }, 1000);
+                    }
+                };
+
+                const resetTimer = (sec = 60) => {
+                    clearInterval(timerInterval);
+                    timerRunning.value = false;
+                    timerSeconds.value = sec;
+                };
+
+                // Day Utilities
+                const getDayName = (dayNum) => {
+                    switch (parseInt(dayNum)) {
+                        case 1: return 'Monday';
+                        case 2: return 'Tuesday';
+                        case 3: return 'Wednesday';
+                        case 4: return 'Thursday';
+                        case 5: return 'Friday';
+                        default: return 'Weekend';
+                    }
+                };
+
+                const getExerciseById = (id) => exercises.value.find(e => e.id === id);
+
+                const formatDate = (dateStr) => {
+                    if (!dateStr) return '';
+                    const d = new Date(dateStr + 'T00:00:00');
+                    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                };
+
+                const getFormattedLink = (linkStr) => {
+                    if (!linkStr) return '#';
+                    if (linkStr.startsWith('http://') || linkStr.startsWith('https://')) {
+                        return linkStr;
+                    }
+                    return `https://www.youtube.com/results?search_query=${encodeURIComponent(linkStr)}`;
+                };
+
+                const getLinkDisplayTitle = (linkStr) => {
+                    if (!linkStr) return '';
+                    if (linkStr.startsWith('http')) return 'Watch Video Demo';
+                    return linkStr;
+                };
+
+                // Filtered Exercises for Selected Schedule Day
+                const exercisesForSelectedDay = computed(() => {
+                    if (selectedDayFilter.value === 'all') {
+                        return exercises.value;
+                    }
+                    if (selectedDayFilter.value === 'weekend') {
+                        // Flagged items ('x', '2') or items unlogged this week
+                        return exercises.value.filter(ex => ex.flag || !isLoggedThisWeek(ex.id));
+                    }
+                    return exercises.value.filter(ex => ex.day === parseInt(selectedDayFilter.value));
+                });
+
+                const getCountForDay = (filterId) => {
+                    if (filterId === 'all') return exercises.value.length;
+                    if (filterId === 'weekend') return exercises.value.filter(ex => ex.flag || !isLoggedThisWeek(ex.id)).length;
+                    return exercises.value.filter(ex => ex.day === parseInt(filterId)).length;
+                };
+
+                const isLoggedThisWeek = (exerciseId) => {
+                    const now = new Date();
+                    const weekAgo = new Date(now.getTime() - (7 * 24 * 60 * 60 * 1000));
+                    return workoutLogs.value.some(l => l.exerciseId === exerciseId && new Date(l.date) >= weekAgo);
+                };
+
+                const getLastLoggedDate = (exerciseId) => {
+                    const logs = workoutLogs.value.filter(l => l.exerciseId === exerciseId);
+                    if (logs.length === 0) return 'Never';
+                    const last = logs.sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+                    return formatDate(last.date);
+                };
+
+                const sortedLogs = computed(() => {
+                    return [...workoutLogs.value].sort((a, b) => new Date(b.date) - new Date(a.date));
+                });
+
+                const selectedExerciseObj = computed(() => {
+                    return exercises.value.find(e => e.id === activeLogForm.value.exerciseId);
+                });
+
+                // Form & Logging Actions
+                const startLoggingExercise = (ex) => {
+                    activeLogForm.value.exerciseId = ex.id;
+                    onExerciseSelect();
+                    activeTab.value = 'logger';
+                };
+
+                const openQuickLog = () => {
+                    if (exercises.value.length > 0 && !activeLogForm.value.exerciseId) {
+                        activeLogForm.value.exerciseId = exercises.value[0].id;
+                        onExerciseSelect();
+                    }
+                    activeTab.value = 'logger';
+                };
+
+                const onExerciseSelect = () => {
+                    const ex = selectedExerciseObj.value;
+                    if (ex) {
+                        const defaultSetsCount = parseInt(ex.sets) || 3;
+                        let defaultWeight = ex.targetArea.includes('lbs') || !isNaN(parseInt(ex.targetArea)) ? parseInt(ex.targetArea) : 'BW';
+                        let defaultReps = ex.reps;
+
+                        activeLogForm.value.sets = Array.from({ length: defaultSetsCount }, () => ({
+                            weight: defaultWeight,
+                            reps: defaultReps
+                        }));
+                    }
+                };
+
+                const addSet = () => {
+                    const lastSet = activeLogForm.value.sets[activeLogForm.value.sets.length - 1];
+                    activeLogForm.value.sets.push({
+                        weight: lastSet ? lastSet.weight : 'BW',
+                        reps: lastSet ? lastSet.reps : 10
+                    });
+                };
+
+                const removeSet = (idx) => {
+                    if (activeLogForm.value.sets.length > 1) {
+                        activeLogForm.value.sets.splice(idx, 1);
+                    }
+                };
+
+                const saveWorkoutLog = () => {
+                    if (!activeLogForm.value.exerciseId) {
+                        showToast('Please select an exercise first.', 'error');
+                        return;
+                    }
+
+                    const newLog = {
+                        id: 'log_' + Date.now(),
+                        exerciseId: activeLogForm.value.exerciseId,
+                        date: activeLogForm.value.date,
+                        sets: JSON.parse(JSON.stringify(activeLogForm.value.sets)),
+                        notes: activeLogForm.value.notes
+                    };
+
+                    workoutLogs.value.unshift(newLog);
+                    saveToLocalStorage();
+                    showToast('Gym session saved!');
+                    activeTab.value = 'history';
+                };
+
+                const deleteLog = (id) => {
+                    workoutLogs.value = workoutLogs.value.filter(l => l.id !== id);
+                    saveToLocalStorage();
+                    showToast('Log entry removed.');
+                };
+
+                const toggleTheme = () => {
+                    isDark.value = !isDark.value;
+                    if (isDark.value) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                };
+
+                // Storage Key
+                const STORAGE_KEY = 'pulsefit_gym_tab1_v2';
+
+                const saveToLocalStorage = () => {
+                    const data = {
+                        exercises: exercises.value,
+                        workoutLogs: workoutLogs.value
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    updateCharts();
+                };
+
+                const loadInitialData = () => {
+                    const stored = localStorage.getItem(STORAGE_KEY);
+                    if (stored) {
+                        try {
+                            const parsed = JSON.parse(stored);
+                            exercises.value = parsed.exercises || [];
+                            workoutLogs.value = parsed.workoutLogs || [];
+                        } catch (e) {
+                            loadGymDefaults();
+                        }
+                    } else {
+                        loadGymDefaults();
+                    }
+
+                    if (exercises.value.length > 0) {
+                        analyticsExerciseId.value = exercises.value[0].id;
+                    }
+                };
+
+                // Populate Exact Gym Tab 1 Data
+                const loadGymDefaults = () => {
+                    exercises.value = [
+                        // DAY 1 (Monday)
+                        { id: 'gym_1', day: 1, flag: '', name: 'Bench press', targetArea: '200 lbs', reps: '8', sets: 4, muscleGroup: 'Chest', videoLink: '', extraLink: '' },
+                        { id: 'gym_2', day: 1, flag: 'x', name: 'Shoulder press', targetArea: '95 lbs', reps: '10', sets: 4, muscleGroup: 'Shoulders', videoLink: 'The PERFECT Dumbbell Shoulder Press (DO THIS!) - YouTube', extraLink: '' },
+                        { id: 'gym_3', day: 1, flag: '2', name: 'Dips', targetArea: 'Body weight or machine assisted', reps: '10', sets: 3, muscleGroup: 'Arms & Chest', videoLink: 'The PERFECT Bench Dip! - YouTube', extraLink: '' },
+                        { id: 'gym_4', day: 1, flag: '', name: 'Chest fly machine', targetArea: 'Hypertrophy form', reps: '12', sets: 3, muscleGroup: 'Chest', videoLink: 'FIX THESE Dumbbell Chest Fly Mistakes! - YouTube', extraLink: '' },
+                        { id: 'gym_5', day: 1, flag: 'x', name: 'Tricep extensions', targetArea: '40 lbs', reps: '12-15', sets: 3, muscleGroup: 'Arms', videoLink: 'https://www.youtube.com/shorts/b_r_LW4HEcM', extraLink: '' },
+                        { id: 'gym_6', day: 1, flag: '', name: 'Leg raises', targetArea: 'Core control', reps: '12', sets: 4, muscleGroup: 'Core', videoLink: 'https://www.youtube.com/shorts/5uB0KaoCF9w', extraLink: '' },
+                        { id: 'gym_7', day: 1, flag: 'x', name: 'Incline treadmill walk', targetArea: 'Cardio ender', reps: '15-20 mins', sets: 1, muscleGroup: 'Cardio', videoLink: '', extraLink: '' },
+
+                        // DAY 2 (Tuesday)
+                        { id: 'gym_8', day: 2, flag: '', name: 'Depth jumps', targetArea: 'Explosive plyo', reps: '5', sets: 4, muscleGroup: 'Legs', videoLink: 'Depth Jumps - YouTube', extraLink: '' },
+                        { id: 'gym_9', day: 2, flag: '', name: 'Back squat', targetArea: '200 lbs', reps: '8', sets: 4, muscleGroup: 'Legs', videoLink: 'FIX THESE Squat Mistakes! - YouTube', extraLink: '' },
+                        { id: 'gym_10', day: 2, flag: '', name: 'Single leg RDLs', targetArea: 'Unilateral balance', reps: '10 each leg', sets: 4, muscleGroup: 'Legs', videoLink: 'https://www.youtube.com/shorts/Wou9zVQrAfs', extraLink: 'https://www.youtube.com/shorts/R_fJ6H3FlVw' },
+                        { id: 'gym_11', day: 2, flag: '', name: 'Leg press / back squat', targetArea: '240 lbs', reps: '8', sets: 3, muscleGroup: 'Legs', videoLink: 'The PERFECT Leg Press - YouTube', extraLink: '' },
+                        { id: 'gym_12', day: 2, flag: '', name: 'Hamstring curls', targetArea: '80 lbs', reps: '12', sets: 3, muscleGroup: 'Legs', videoLink: 'Fix your hamstring curls! - YouTube', extraLink: '' },
+                        { id: 'gym_13', day: 2, flag: '', name: 'Hip adduction (Into Copenhagen planks)', targetArea: 'Into Copenhagen planks', reps: '5', sets: 3, muscleGroup: 'Legs & Core', videoLink: 'Hip Abduction Machine - YouTube', extraLink: 'https://www.youtube.com/watch?v=ouuk6Ju_f9U' },
+                        { id: 'gym_14', day: 2, flag: '', name: 'Wall ab circuit', targetArea: 'Core endurance', reps: 'Circuit', sets: 3, muscleGroup: 'Core', videoLink: '', extraLink: '' },
+
+                        // DAY 3 (Wednesday)
+                        { id: 'gym_15', day: 3, flag: '', name: 'Jump Rope', targetArea: 'Cardio conditioning', reps: '20 mins', sets: 1, muscleGroup: 'Cardio', videoLink: '', extraLink: '' },
+                        { id: 'gym_16', day: 3, flag: '', name: 'Run', targetArea: 'Endurance goal', reps: 'Up to 3.5 miles', sets: 1, muscleGroup: 'Cardio', videoLink: '', extraLink: '' },
+
+                        // DAY 4 (Thursday)
+                        { id: 'gym_17', day: 4, flag: '2', name: 'Pull ups', targetArea: 'Body weight or machine assisted', reps: '8', sets: 4, muscleGroup: 'Back', videoLink: 'FIX THESE Squat Mistakes! - YouTube', extraLink: '' },
+                        { id: 'gym_18', day: 4, flag: '', name: 'Incline bench press', targetArea: '130 lbs', reps: '10', sets: 4, muscleGroup: 'Chest', videoLink: 'The PERFECT Incline Dumbbell Chest Press - YouTube', extraLink: '' },
+                        { id: 'gym_19', day: 4, flag: '', name: 'Single arm cable rows', targetArea: 'Unilateral back', reps: '10 each arm', sets: 3, muscleGroup: 'Back', videoLink: 'Single Arm Cable Row Variations - YouTube', extraLink: '' },
+                        { id: 'gym_20', day: 4, flag: '', name: 'Front & lateral raises', targetArea: 'Deltoid focus', reps: '6', sets: 3, muscleGroup: 'Shoulders', videoLink: 'The Perfect Lateral Raise - YouTube', extraLink: '' },
+                        { id: 'gym_21', day: 4, flag: '', name: 'Face pulls', targetArea: '100 lbs', reps: '12', sets: 3, muscleGroup: 'Shoulders', videoLink: '4 Facepull Mistakes You Need to FIX! - YouTube', extraLink: '' },
+                        { id: 'gym_22', day: 4, flag: '', name: 'YTW', targetArea: 'Scapular stability', reps: '5', sets: 3, muscleGroup: 'Shoulders & Back', videoLink: 'YTW - YouTube', extraLink: 'https://www.youtube.com/shorts/tlcuHSz1TQE' },
+                        { id: 'gym_23', day: 4, flag: '', name: 'Bicep curls', targetArea: 'Arm hypertrophy', reps: '12-15', sets: 3, muscleGroup: 'Arms', videoLink: 'PERFECT Bicep Curl Form Tips - YouTube', extraLink: '' },
+                        { id: 'gym_24', day: 4, flag: '', name: 'Pallof rotations', targetArea: '70 lbs', reps: '12 each way', sets: 4, muscleGroup: 'Core', videoLink: 'https://www.youtube.com/shorts/auOA-GeHhww', extraLink: '' },
+                        { id: 'gym_25', day: 4, flag: '', name: 'Incline treadmill walk', targetArea: 'Cardio cooldown', reps: '15-20 mins', sets: 1, muscleGroup: 'Cardio', videoLink: '', extraLink: '' },
+
+                        // DAY 5 (Friday)
+                        { id: 'gym_26', day: 5, flag: '', name: 'Single leg plate hops', targetArea: 'Ankle & foot reactivity', reps: '30 secs each leg', sets: 3, muscleGroup: 'Legs', videoLink: 'Single Leg Plate Hops', extraLink: '' },
+                        { id: 'gym_27', day: 5, flag: '', name: 'Bulgarian Split squat', targetArea: 'Unilateral leg strength', reps: '8', sets: 4, muscleGroup: 'Legs', videoLink: 'Bulgarian Split Squat Setup & Form Tips - YouTube', extraLink: '' },
+                        { id: 'gym_28', day: 5, flag: '', name: 'Single leg RDL', targetArea: 'Posterior chain', reps: '8-10 each leg', sets: 4, muscleGroup: 'Legs', videoLink: 'https://www.youtube.com/shorts/s32cCgmRV3I', extraLink: '' },
+                        { id: 'gym_29', day: 5, flag: '', name: '3 way lunges', targetArea: 'Multi-directional', reps: '5 each side', sets: 3, muscleGroup: 'Legs', videoLink: 'https://www.youtube.com/shorts/x7q7oBUAvMs', extraLink: '' },
+                        { id: 'gym_30', day: 5, flag: '', name: 'Hip abduction', targetArea: 'Glute medius', reps: '15', sets: 3, muscleGroup: 'Legs', videoLink: 'Hip Abduction Machine - YouTube', extraLink: '' },
+                        { id: 'gym_31', day: 5, flag: '', name: 'Quad extensions', targetArea: '3 secs at top', reps: '10', sets: 3, muscleGroup: 'Legs', videoLink: 'Leg Extension Form Tips - YouTube', extraLink: '' },
+                        { id: 'gym_32', day: 5, flag: '', name: 'Plank with kettlebell pass through', targetArea: 'Anti-rotation core', reps: '45 secs', sets: 3, muscleGroup: 'Core', videoLink: 'https://www.youtube.com/watch?v=cKCp7AZJkms', extraLink: '' },
+                        { id: 'gym_33', day: 5, flag: '', name: 'Incline treadmill walk', targetArea: 'Cardio ender', reps: '15 mins', sets: 1, muscleGroup: 'Cardio', videoLink: '', extraLink: '' }
+                    ];
+
+                    const today = new Date();
+                    const daysAgo = (days) => {
+                        const d = new Date(today);
+                        d.setDate(d.getDate() - days);
+                        return d.toISOString().substr(0, 10);
+                    };
+
+                    workoutLogs.value = [
+                        { id: 'log_1', exerciseId: 'gym_1', date: daysAgo(5), sets: [{ weight: '185', reps: '8' }, { weight: '195', reps: '8' }, { weight: '200', reps: '8' }], notes: 'Hit 200 lbs target!' },
+                        { id: 'log_2', exerciseId: 'gym_9', date: daysAgo(4), sets: [{ weight: '185', reps: '8' }, { weight: '200', reps: '8' }], notes: 'Squat feeling strong.' },
+                        { id: 'log_3', exerciseId: 'gym_18', date: daysAgo(2), sets: [{ weight: '120', reps: '10' }, { weight: '130', reps: '10' }], notes: 'Incline bench hit goal.' }
+                    ];
+
+                    saveToLocalStorage();
+                };
+
+                const resetToDefaults = () => {
+                    localStorage.removeItem(STORAGE_KEY);
+                    loadGymDefaults();
+                    showToast('Data reset to Gym PT spreadsheet defaults.');
+                };
+
+                const exportData = () => {
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                        exercises: exercises.value,
+                        workoutLogs: workoutLogs.value
+                    }, null, 2));
+                    const downloadAnchor = document.createElement('a');
+                    downloadAnchor.setAttribute("href", dataStr);
+                    downloadAnchor.setAttribute("download", `gym_pt_backup_${new Date().toISOString().substr(0,10)}.json`);
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+                    showToast('Backup JSON exported successfully.');
+                };
+
+                // Chart Instances
+                let weightChartInstance = null;
+                let volumeChartInstance = null;
+
+                const renderAnalyticsCharts = () => {
+                    if (activeTab.value !== 'analytics') return;
+
+                    const exId = analyticsExerciseId.value;
+                    const exLogs = workoutLogs.value
+                        .filter(l => l.exerciseId === exId)
+                        .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                    const dates = exLogs.map(l => formatDate(l.date));
+                    const weights = exLogs.map(l => {
+                        const numericWeights = l.sets.map(s => parseFloat(s.weight)).filter(w => !isNaN(w));
+                        return numericWeights.length ? Math.max(...numericWeights) : 0;
+                    });
+
+                    const weightCtx = document.getElementById('weightProgressionChart');
+                    if (weightCtx) {
+                        if (weightChartInstance) weightChartInstance.destroy();
+                        weightChartInstance = new Chart(weightCtx, {
+                            type: 'line',
+                            data: {
+                                labels: dates.length ? dates : ['No Logs'],
+                                datasets: [{
+                                    label: 'Max Weight Logged',
+                                    data: weights.length ? weights : [0],
+                                    borderColor: '#10b981',
+                                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                    borderWidth: 3,
+                                    fill: true,
+                                    tension: 0.35,
+                                    pointBackgroundColor: '#10b981',
+                                    pointRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                                    y: { grid: { color: 'rgba(148, 163, 184, 0.1)' }, ticks: { color: '#94a3b8' } }
+                                },
+                                plugins: { legend: { display: false } }
+                            }
+                        });
+                    }
+
+                    const volumeCtx = document.getElementById('volumeChart');
+                    if (volumeCtx) {
+                        const dayCounts = [1, 2, 3, 4, 5].map(d => {
+                            const exIds = exercises.value.filter(e => e.day === d).map(e => e.id);
+                            return workoutLogs.value.filter(l => exIds.includes(l.exerciseId)).length;
+                        });
+
+                        if (volumeChartInstance) volumeChartInstance.destroy();
+                        volumeChartInstance = new Chart(volumeCtx, {
+                            type: 'bar',
+                            data: {
+                                labels: ['Mon (Day 1)', 'Tue (Day 2)', 'Wed (Day 3)', 'Thu (Day 4)', 'Fri (Day 5)'],
+                                datasets: [{
+                                    label: 'Sessions Logged',
+                                    data: dayCounts,
+                                    backgroundColor: '#06b6d4',
+                                    borderRadius: 10
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                                    y: { grid: { color: 'rgba(148, 163, 184, 0.1)' }, ticks: { color: '#94a3b8' }, precision: 0 }
+                                },
+                                plugins: { legend: { display: false } }
+                            }
+                        });
+                    }
+                };
+
+                const updateCharts = () => {
+                    nextTick(() => {
+                        if (activeTab.value === 'analytics') renderAnalyticsCharts();
+                    });
+                };
+
+                watch(activeTab, (newTab) => {
+                    nextTick(() => {
+                        if (newTab === 'analytics') renderAnalyticsCharts();
+                    });
+                });
+
+                onMounted(() => {
+                    loadInitialData();
+                });
+
+                return {
+                    isDark,
+                    activeTab,
+                    tabs,
+                    toast,
+                    dayFilterOptions,
+                    selectedDayFilter,
+                    exercises,
+                    workoutLogs,
+                    sortedLogs,
+                    activeLogForm,
+                    selectedExerciseObj,
+                    analyticsExerciseId,
+                    timerSeconds,
+                    timerRunning,
+                    formattedTimer,
+                    toggleTimer,
+                    resetTimer,
+                    getDayName,
+                    getExerciseById,
+                    formatDate,
+                    getFormattedLink,
+                    getLinkDisplayTitle,
+                    exercisesForSelectedDay,
+                    getCountForDay,
+                    getLastLoggedDate,
+                    startLoggingExercise,
+                    openQuickLog,
+                    onExerciseSelect,
+                    addSet,
+                    removeSet,
+                    saveWorkoutLog,
+                    deleteLog,
+                    toggleTheme,
+                    resetToDefaults,
+                    exportData,
+                    renderAnalyticsCharts
+                };
+            }
+        }).mount('#app');
+    </script>
 </body>
 </html>
